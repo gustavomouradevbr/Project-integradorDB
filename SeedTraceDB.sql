@@ -1,5 +1,5 @@
 -- =============================================
--- BANCO DE DADOS: PLATAFORMA SEEDTRACE
+-- BANCO DE DADOS: PLATAFORMA SEEDTRACE (ATUALIZADO)
 -- =============================================
 
 -- Criar banco de dados
@@ -8,10 +8,10 @@ CREATE DATABASE seedtrace_db;
 USE seedtrace_db;
 
 -- =============================================
--- TABELAS PRINCIPAIS
+-- TABELAS PRINCIPAIS (ATUALIZADAS)
 -- =============================================
 
--- Tabela FUNCIONARIO
+-- Tabela FUNCIONARIO (mantida igual)
 CREATE TABLE FUNCIONARIO (
     id_funcionario INT AUTO_INCREMENT PRIMARY KEY,
     cpf VARCHAR(11) NOT NULL UNIQUE,
@@ -24,7 +24,7 @@ CREATE TABLE FUNCIONARIO (
     is_active BOOLEAN DEFAULT TRUE
 );
 
--- Tabela AGRICULTOR
+-- Tabela AGRICULTOR (mantida igual)
 CREATE TABLE AGRICULTOR (
     id_agricultor INT AUTO_INCREMENT PRIMARY KEY,
     cpf VARCHAR(11) NOT NULL UNIQUE,
@@ -37,7 +37,7 @@ CREATE TABLE AGRICULTOR (
     is_active BOOLEAN DEFAULT TRUE
 );
 
--- Tabela FORNECEDOR
+-- Tabela FORNECEDOR (mantida igual)
 CREATE TABLE FORNECEDOR (
     id_fornecedor INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
@@ -48,10 +48,11 @@ CREATE TABLE FORNECEDOR (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Tabela LOTE_SEMENTE
+-- Tabela LOTE_SEMENTE (ATUALIZADA - adicionado id_estoque)
 CREATE TABLE LOTE_SEMENTE (
     id_lote INT AUTO_INCREMENT PRIMARY KEY,
     id_fornecedor INT NOT NULL,
+    id_estoque INT, -- NOVA COLUNA ADICIONADA
     tipo_semente VARCHAR(50) NOT NULL,
     variedade VARCHAR(50) NOT NULL,
     quantidade DECIMAL(10,2) NOT NULL,
@@ -63,7 +64,7 @@ CREATE TABLE LOTE_SEMENTE (
     FOREIGN KEY (id_fornecedor) REFERENCES FORNECEDOR(id_fornecedor)
 );
 
--- Tabela ARMAZEM
+-- Tabela ARMAZEM (mantida igual)
 CREATE TABLE ARMAZEM (
     id_armazem INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(50) NOT NULL,
@@ -75,10 +76,10 @@ CREATE TABLE ARMAZEM (
 );
 
 -- =============================================
--- TABELAS DE RELACIONAMENTO E OPERAÇÕES
+-- TABELAS DE RELACIONAMENTO E OPERAÇÕES (ATUALIZADAS)
 -- =============================================
 
--- Tabela ESTOQUE
+-- Tabela ESTOQUE (mantida igual)
 CREATE TABLE ESTOQUE (
     id_estoque INT AUTO_INCREMENT PRIMARY KEY,
     id_lote INT NOT NULL,
@@ -90,24 +91,36 @@ CREATE TABLE ESTOQUE (
     FOREIGN KEY (id_armazem) REFERENCES ARMAZEM(id_armazem)
 );
 
--- Tabela ENTREGA
+-- Tabela ENTREGA (ATUALIZADA - removido id_lote)
 CREATE TABLE ENTREGA (
     id_entrega INT AUTO_INCREMENT PRIMARY KEY,
     id_agricultor INT NOT NULL,
     id_funcionario INT NOT NULL,
-    id_lote INT NOT NULL,
-    quantidade DECIMAL(10,2) NOT NULL,
+    -- id_lote REMOVIDO (agora vai para a tabela ENTREGA_LOTE)
+    quantidade_total DECIMAL(10,2) NOT NULL, -- Quantidade total da entrega
     data_planejada DATE NOT NULL,
     data_entrega DATE,
     status ENUM('AGUARDANDO', 'A_CAMINHO', 'ENTREGUE', 'CANCELADA') DEFAULT 'AGUARDANDO',
     assinatura TEXT,
+    observacoes TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_agricultor) REFERENCES AGRICULTOR(id_agricultor),
-    FOREIGN KEY (id_funcionario) REFERENCES FUNCIONARIO(id_funcionario),
-    FOREIGN KEY (id_lote) REFERENCES LOTE_SEMENTE(id_lote)
+    FOREIGN KEY (id_funcionario) REFERENCES FUNCIONARIO(id_funcionario)
 );
 
--- Tabela RASTREIO_ENTREGA
+-- NOVA TABELA: ENTREGA_LOTE (para múltiplos lotes por entrega)
+CREATE TABLE ENTREGA_LOTE (
+    id_entrega_lote INT AUTO_INCREMENT PRIMARY KEY,
+    id_entrega INT NOT NULL,
+    id_lote INT NOT NULL,
+    quantidade DECIMAL(10,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_entrega) REFERENCES ENTREGA(id_entrega) ON DELETE CASCADE,
+    FOREIGN KEY (id_lote) REFERENCES LOTE_SEMENTE(id_lote),
+    UNIQUE KEY unique_entrega_lote (id_entrega, id_lote)
+);
+
+-- Tabela RASTREIO_ENTREGA (mantida igual)
 CREATE TABLE RASTREIO_ENTREGA (
     id_rastreio INT AUTO_INCREMENT PRIMARY KEY,
     id_entrega INT NOT NULL,
@@ -119,7 +132,7 @@ CREATE TABLE RASTREIO_ENTREGA (
     FOREIGN KEY (id_entrega) REFERENCES ENTREGA(id_entrega)
 );
 
--- Tabela MOVIMENTACAO
+-- Tabela MOVIMENTACAO (mantida igual)
 CREATE TABLE MOVIMENTACAO (
     id_movimentacao INT AUTO_INCREMENT PRIMARY KEY,
     id_estoque INT NOT NULL,
@@ -132,10 +145,10 @@ CREATE TABLE MOVIMENTACAO (
 );
 
 -- =============================================
--- TABELAS DE AUDITORIA E RELATÓRIOS
+-- TABELAS DE AUDITORIA E RELATÓRIOS (mantidas iguais)
 -- =============================================
 
--- Tabela LOG_ACESSO
+-- Tabela LOG_ACESSO (mantida igual)
 CREATE TABLE LOG_ACESSO (
     id_log INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NOT NULL,
@@ -146,7 +159,7 @@ CREATE TABLE LOG_ACESSO (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Tabela RELATORIO
+-- Tabela RELATORIO (mantida igual)
 CREATE TABLE RELATORIO (
     id_relatorio INT AUTO_INCREMENT PRIMARY KEY,
     tipo VARCHAR(50) NOT NULL,
@@ -159,7 +172,7 @@ CREATE TABLE RELATORIO (
     FOREIGN KEY (id_funcionario) REFERENCES FUNCIONARIO(id_funcionario)
 );
 
--- Tabela ALERTA_ESTOQUE
+-- Tabela ALERTA_ESTOQUE (mantida igual)
 CREATE TABLE ALERTA_ESTOQUE (
     id_alerta INT AUTO_INCREMENT PRIMARY KEY,
     id_estoque INT NOT NULL,
@@ -173,7 +186,16 @@ CREATE TABLE ALERTA_ESTOQUE (
 );
 
 -- =============================================
--- ÍNDICES PARA MELHOR PERFORMANCE
+-- ATUALIZAÇÃO DA FOREIGN KEY EM LOTE_SEMENTE
+-- =============================================
+
+-- Agora que a tabela ESTOQUE foi criada, atualizamos a foreign key
+ALTER TABLE LOTE_SEMENTE 
+ADD CONSTRAINT fk_lote_estoque 
+FOREIGN KEY (id_estoque) REFERENCES ESTOQUE(id_estoque);
+
+-- =============================================
+-- ÍNDICES PARA MELHOR PERFORMANCE (ATUALIZADOS)
 -- =============================================
 
 -- Índices para FUNCIONARIO
@@ -192,6 +214,7 @@ CREATE INDEX idx_fornecedor_cnpj ON FORNECEDOR(cnpj);
 CREATE INDEX idx_lote_tipo_semente ON LOTE_SEMENTE(tipo_semente);
 CREATE INDEX idx_lote_validade ON LOTE_SEMENTE(validade);
 CREATE INDEX idx_lote_fornecedor ON LOTE_SEMENTE(id_fornecedor);
+CREATE INDEX idx_lote_estoque ON LOTE_SEMENTE(id_estoque); -- NOVO ÍNDICE
 
 -- Índices para ESTOQUE
 CREATE INDEX idx_estoque_lote_armazem ON ESTOQUE(id_lote, id_armazem);
@@ -202,6 +225,11 @@ CREATE INDEX idx_entrega_status ON ENTREGA(status);
 CREATE INDEX idx_entrega_data_planejada ON ENTREGA(data_planejada);
 CREATE INDEX idx_entrega_agricultor ON ENTREGA(id_agricultor);
 CREATE INDEX idx_entrega_funcionario ON ENTREGA(id_funcionario);
+
+-- Índices para ENTREGA_LOTE (NOVOS)
+CREATE INDEX idx_entrega_lote_entrega ON ENTREGA_LOTE(id_entrega);
+CREATE INDEX idx_entrega_lote_lote ON ENTREGA_LOTE(id_lote);
+CREATE INDEX idx_entrega_lote_composto ON ENTREGA_LOTE(id_entrega, id_lote);
 
 -- Índices para RASTREIO_ENTREGA
 CREATE INDEX idx_rastreio_entrega_data ON RASTREIO_ENTREGA(id_entrega, data_hora);
@@ -220,12 +248,12 @@ CREATE INDEX idx_relatorio_tipo_data ON RELATORIO(tipo, data_inicio);
 CREATE INDEX idx_alerta_tipo_resolvido ON ALERTA_ESTOQUE(tipo, is_resolvido);
 
 -- =============================================
--- STORED PROCEDURES E TRIGGERS
+-- STORED PROCEDURES E TRIGGERS (ATUALIZADOS)
 -- =============================================
 
 DELIMITER //
 
--- Procedure para verificar saldo não negativo
+-- Procedure para verificar saldo não negativo (mantida)
 CREATE PROCEDURE VerificarSaldoEstoque(
     IN p_id_estoque INT,
     IN p_quantidade DECIMAL(10,2),
@@ -233,11 +261,11 @@ CREATE PROCEDURE VerificarSaldoEstoque(
 )
 BEGIN
     DECLARE saldo_atual DECIMAL(10,2);
-    
+
     SELECT quantidade INTO saldo_atual
     FROM ESTOQUE
     WHERE id_estoque = p_id_estoque;
-    
+
     IF saldo_atual >= p_quantidade THEN
         SET p_saldo_suficiente = TRUE;
     ELSE
@@ -245,25 +273,25 @@ BEGIN
     END IF;
 END //
 
--- Trigger para atualizar estoque após movimentação
+-- Trigger para atualizar estoque após movimentação (mantida)
 CREATE TRIGGER AfterMovimentacaoInsert
 AFTER INSERT ON MOVIMENTACAO
 FOR EACH ROW
 BEGIN
     IF NEW.tipo = 'SAIDA' THEN
-        UPDATE ESTOQUE 
+        UPDATE ESTOQUE
         SET quantidade = quantidade - NEW.quantidade,
             updated_at = CURRENT_TIMESTAMP
         WHERE id_estoque = NEW.id_estoque;
     ELSE
-        UPDATE ESTOQUE 
+        UPDATE ESTOQUE
         SET quantidade = quantidade + NEW.quantidade,
             updated_at = CURRENT_TIMESTAMP
         WHERE id_estoque = NEW.id_estoque;
     END IF;
 END //
 
--- Trigger para validar data de entrega
+-- Trigger para validar data de entrega (ATUALIZADA)
 CREATE TRIGGER BeforeEntregaUpdate
 BEFORE UPDATE ON ENTREGA
 FOR EACH ROW
@@ -272,38 +300,68 @@ BEGIN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Data de entrega não pode ser anterior à data planejada';
     END IF;
-    
+
     IF NEW.status = 'ENTREGUE' AND NEW.data_entrega IS NULL THEN
         SET NEW.data_entrega = CURRENT_DATE;
     END IF;
 END //
 
--- Trigger para criar alerta de estoque baixo
+-- Trigger para criar alerta de estoque baixo (mantida)
 CREATE TRIGGER AfterEstoqueUpdate
 AFTER UPDATE ON ESTOQUE
 FOR EACH ROW
 BEGIN
     DECLARE estoque_minimo DECIMAL(10,2) DEFAULT 10.00;
-    
+
     IF NEW.quantidade < estoque_minimo AND NEW.quantidade > 0 THEN
         INSERT INTO ALERTA_ESTOQUE (id_estoque, tipo, nivel, mensagem)
-        VALUES (NEW.id_estoque, 'ESTOQUE_BAIXO', 'MEDIO', 
+        VALUES (NEW.id_estoque, 'ESTOQUE_BAIXO', 'MEDIO',
                 CONCAT('Estoque baixo: ', NEW.quantidade, ' unidades restantes'));
-                
+
     ELSEIF NEW.quantidade = 0 THEN
         INSERT INTO ALERTA_ESTOQUE (id_estoque, tipo, nivel, mensagem)
-        VALUES (NEW.id_estoque, 'ESTOQUE_ZERADO', 'ALTO', 
+        VALUES (NEW.id_estoque, 'ESTOQUE_ZERADO', 'ALTO',
                 'Estoque zerado para este lote');
     END IF;
 END //
 
--- Procedure para gerar relatório de estoque
+-- NOVA Procedure para adicionar lote a uma entrega
+CREATE PROCEDURE AdicionarLoteEntrega(
+    IN p_id_entrega INT,
+    IN p_id_lote INT,
+    IN p_quantidade DECIMAL(10,2)
+)
+BEGIN
+    DECLARE v_estoque_disponivel DECIMAL(10,2);
+    DECLARE v_id_estoque INT;
+
+    -- Verificar estoque disponível
+    SELECT e.quantidade, e.id_estoque INTO v_estoque_disponivel, v_id_estoque
+    FROM ESTOQUE e
+    WHERE e.id_lote = p_id_lote;
+
+    IF v_estoque_disponivel >= p_quantidade THEN
+        -- Inserir na tabela ENTREGA_LOTE
+        INSERT INTO ENTREGA_LOTE (id_entrega, id_lote, quantidade)
+        VALUES (p_id_entrega, p_id_lote, p_quantidade);
+        
+        -- Atualizar quantidade total na entrega
+        UPDATE ENTREGA 
+        SET quantidade_total = quantidade_total + p_quantidade
+        WHERE id_entrega = p_id_entrega;
+    ELSE
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Quantidade indisponível em estoque';
+    END IF;
+END //
+
+-- Procedure para gerar relatório de estoque (mantida)
 CREATE PROCEDURE GerarRelatorioEstoque(
     IN p_data_inicio DATE,
     IN p_data_fim DATE
 )
 BEGIN
-    SELECT 
+    SELECT
         a.nome as armazem,
         ls.tipo_semente,
         ls.variedade,
@@ -320,7 +378,7 @@ END //
 DELIMITER ;
 
 -- =============================================
--- INSERÇÃO DE DADOS DE EXEMPLO (OPCIONAL)
+-- INSERÇÃO DE DADOS DE EXEMPLO (ATUALIZADO)
 -- =============================================
 
 -- Inserir funcionários exemplo
@@ -342,96 +400,7 @@ INSERT INTO FORNECEDOR (nome, cnpj, telefone, endereco, email) VALUES
 -- MENSAGEM DE CONFIRMAÇÃO
 -- =============================================
 
-SELECT 'Banco de dados SeedTrace criado com sucesso!' as Status;
+SELECT 'Banco de dados SeedTrace ATUALIZADO com sucesso!' as Status;
 
 -- Mostrar todas as tabelas criadas
-SHOW TABLES; 
-
--- DICIONÁRIO DE DADOS
-
--- TABELA: FUNCIONARIO
--- id_funcionario (INT, PK, AI): Identificador do funcionário.
--- cpf (VARCHAR(11)): CPF do funcionário (11 dígitos). UNIQUE.
--- nome (VARCHAR(100)): Nome completo.
--- email (VARCHAR(100)): E-mail institucional. UNIQUE.
--- telefone (VARCHAR(15)): Telefone de contato.
--- senha (VARCHAR(255)): Senha armazenada (hash).
--- cargo (VARCHAR(50)): Cargo ou função no sistema.
--- created_at (TIMESTAMP): Data de criação do registro.
--- is_active (TINYINT(1)): Indicador de atividade (1 = ativo, 0 = inativo).
-
--- TABELA: AGRICULTOR
--- id_agricultor (INT, PK, AI): Identificador do agricultor.
--- cpf (VARCHAR(11)): CPF do agricultor (11 dígitos). UNIQUE.
--- nome (VARCHAR(100)): Nome completo.
--- data_nascimento (DATE): Data de nascimento.
--- telefone (VARCHAR(15)): Telefone de contato.
--- municipio (VARCHAR(50)): Município de atuação.
--- endereco (VARCHAR(200)): Endereço completo.
--- created_at (TIMESTAMP): Registro criado em.
--- is_active (TINYINT(1)): Indicador de atividade.
-
--- TABELA: FORNECEDOR
--- id_fornecedor (INT, PK, AI): Identificador do fornecedor.
--- nome (VARCHAR(100)): Nome do fornecedor.
--- cnpj (VARCHAR(14)): CNPJ (14 dígitos). UNIQUE.
--- telefone, endereco, email, created_at.
-
--- TABELA: LOTE_SEMENTE
--- id_lote (INT, PK, AI): Identificador do lote.
--- id_fornecedor (INT, FK): Fornecedor responsável pelo lote.
--- tipo_semente (VARCHAR(50)): Tipo (e.g., Milho, Feijão).
--- variedade (VARCHAR(50)): Variedade específica.
--- quantidade (DECIMAL(10,2)): Quantidade inicial no lote.
--- data_compra (DATE): Data da compra.
--- numero_nota (VARCHAR(50)): Número da nota fiscal.
--- validade (DATE): Data de validade do lote.
--- created_at, is_active.
-
--- TABELA: ARMAZEM
--- id_armazem (INT, PK, AI): Identificador do armazém.
--- nome (VARCHAR(50)), localizacao (VARCHAR(100)), capacidade (DECIMAL), responsavel.
--- created_at, is_active.
-
--- TABELA: ESTOQUE
--- id_estoque (INT, PK, AI).
--- id_lote (INT, FK) -> LOTE_SEMENTE.
--- id_armazem (INT, FK) -> ARMAZEM.
--- quantidade (DECIMAL(10,2)): Quantidade atual disponível.
--- created_at, updated_at.
-
--- TABELA: ENTREGA
--- id_entrega (INT, PK, AI).
--- id_agricultor (INT, FK) -> AGRICULTOR.
--- id_funcionario (INT, FK) -> FUNCIONARIO.
--- id_lote (INT, FK) -> LOTE_SEMENTE.
--- quantidade (DECIMAL): Quantidade a ser entregue.
--- data_planejada (DATE), data_entrega (DATE).
--- status (ENUM): AGUARDANDO, A_CAMINHO, ENTREGUE, CANCELADA.
--- assinatura (TEXT): assinatura ou comprovante.
--- created_at (TIMESTAMP).
-
--- TABELA: RASTREIO_ENTREGA
--- id_rastreio (INT, PK, AI).
--- id_entrega (INT, FK) -> ENTREGA.
--- localizacao (VARCHAR), data_hora (TIMESTAMP), status (VARCHAR), observacao (VARCHAR).
-
--- TABELA: MOVIMENTACAO
--- id_movimentacao (INT, PK, AI).
--- id_estoque (INT, FK) -> ESTOQUE.
--- tipo (ENUM): ENTRADA, SAIDA, AJUSTE.
--- quantidade (DECIMAL), data_movimento (TIMESTAMP), motivo (VARCHAR).
-
--- TABELA: LOG_ACESSO
--- id_log (INT, PK, AI).
--- id_usuario (INT): id do usuário (pode ser funcionario/agricultor conforme tipo_usuario).
--- tipo_usuario (ENUM): FUNCIONARIO, AGRICULTOR.
--- data_acesso (TIMESTAMP), ip (VARCHAR), acao (VARCHAR).
-
--- TABELA: RELATORIO
--- id_relatorio (INT, PK, AI).
--- tipo (VARCHAR): tipo de relatório.
--- data_inicio, data_fim.
--- parametros (JSON): parâmetros usados para gerar o relatório.
--- arquivo (VARCHAR): caminho/nome do arquivo gerado.
--- id_funcionario (FK) -> FUNCIONARIO.
+SHOW TABLES;
